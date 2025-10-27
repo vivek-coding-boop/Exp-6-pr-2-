@@ -1,0 +1,49 @@
+const express = require('express')
+const jwt = require('jsonwebtoken')
+const app = express()
+app.use(express.json())
+
+const secretKey = 'banksecret'
+let balance = 1000
+
+app.post('/login', (req, res) => {
+  const { username, password } = req.body
+  if (username === 'user1' && password === 'password123') {
+    const token = jwt.sign({ username }, secretKey, { expiresIn: '1h' })
+    return res.json({ token })
+  }
+  res.status(401).json({ message: 'Invalid credentials' })
+})
+
+const verifyToken = (req, res, next) => {
+  const authHeader = req.headers['authorization']
+  if (!authHeader || !authHeader.startsWith('Bearer '))
+    return res.status(401).json({ message: 'Token missing or incorrect' })
+  const token = authHeader.split(' ')[1]
+  try {
+    jwt.verify(token, secretKey)
+    next()
+  } catch {
+    res.status(403).json({ message: 'Invalid or expired token' })
+  }
+}
+
+app.get('/balance', verifyToken, (req, res) => {
+  res.json({ balance })
+})
+
+app.post('/deposit', verifyToken, (req, res) => {
+  const { amount } = req.body
+  balance += amount
+  res.json({ message: `Deposited $${amount}`, newBalance: balance })
+})
+
+app.post('/withdraw', verifyToken, (req, res) => {
+  const { amount } = req.body
+  if (amount > balance)
+    return res.status(400).json({ message: 'Insufficient balance' })
+  balance -= amount
+  res.json({ message: `Withdrew $${amount}`, newBalance: balance })
+})
+
+app.listen(3000, () => console.log('Server running on port 3000'))
